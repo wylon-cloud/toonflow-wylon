@@ -9,7 +9,7 @@ body:
     id: versions
     attributes:
       label: Host, provider and OS versions / 宿主、供应商与系统版本
-      placeholder: "Toonflow v2.0.10; Wylon 0.2.0"
+      placeholder: "Toonflow v2.0.10; Wylon 0.3.0"
     validations:
       required: true
   - type: textarea

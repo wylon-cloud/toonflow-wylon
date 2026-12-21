@@ -2,11 +2,11 @@
 
 # Wylon for Toonflow
 
-**Bring Qwen image generation and MiniMax H3 video generation into your Toonflow canvas.**
+**Generate images with Qwen or MiniMax H3-Image-Biren and videos with H3 or Ref2VA on your Toonflow canvas.**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
 [![Toonflow](https://img.shields.io/badge/Toonflow-2.0.10-7c3aed)](https://github.com/HBAI-Ltd/Toonflow-app/tree/v2.0.10)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/wylon-cloud/toonflow-wylon?style=flat)](https://github.com/wylon-cloud/toonflow-wylon/stargazers)
@@ -18,10 +18,10 @@
 
 A standalone, single-file provider for [Toonflow](https://github.com/HBAI-Ltd/Toonflow-app). Import `wylon.ts`, add your Wylon API key in the host, and generate images or videos alongside your existing canvas assets. No ComfyUI installation, npm setup or provider build is needed.
 
-- 🎨 **Qwen images:** text-to-image with exact size controls and synchronous or asynchronous generation.
+- 🎨 **Images:** choose Qwen-Image-2.1 for exact dimensions and seed control, or MiniMax H3-Image-Biren for a prompt-only workflow.
 - 🎬 **H3 videos:** text, first/last frames, or mixed image/video/audio references.
 - 🔊 **Sound included:** generated MP4 soundtracks stay inside the downloaded video.
-- 🔄 **Task recovery:** resume an accepted generation after a waiting or download failure.
+- 🔄 **Task recovery:** resume an accepted asynchronous task after a waiting or download failure.
 
 ## 🧩 Choose your integration
 
@@ -76,25 +76,29 @@ Start generation once and open the resulting asset. For a first video, choose **
 
 | Model | Supported input | Output / key constraints |
 | --- | --- | --- |
-| `Qwen/Qwen-Image-2512` | Text prompt | One PNG; exact model sizes or `server_default`; async/sync |
-| `Qwen/Qwen-Image-2.1` | Text prompt | One PNG; exact model sizes or `server_default`; async/sync |
+| `Qwen/Qwen-Image-2.1` | Text prompt | One PNG; seven sizes or `server_default`; optional seed; sync by default, optional async |
+| `MiniMaxAI/MiniMax-H3-Image-Biren` | Text prompt | Sync; Wylon chooses the size |
 | `MiniMaxAI/MiniMax-H3` | Text, first frame, last frame, or both frames | 5–15 whole seconds, 768p |
-| `MiniMaxAI/MiniMax-H3-Ref2VA` | Image/video references, optionally with audio | Up to **9 images + 3 video URLs + 3 audio clips**; 5–15 whole seconds, 768p |
+| `MiniMaxAI/MiniMax-H3-Ref2VA` | Image/video references, optionally with audio | **12 files total**, up to 9 images, 3 video URLs and 3 audio clips; 5–15 whole seconds, 768p |
 
-The Qwen endpoints are **text-to-image only**: reference images, masks and ratio-only image requests are unsupported. Wylon V1 adds its service watermark. Ref2VA requires at least one image or video; audio alone is invalid.
+Both image models support **text-to-image only** in this provider. Image editing, masks and negative prompts are unavailable. The selected size or Wylon’s default determines the aspect ratio, not Toonflow’s generic `16:9` label.
 
-**Reference videos must be public HTTPS URLs.** In Ref2VA settings, paste one URL per line into **Reference video URLs / 参考视频 URL（每行一个）**. Local files and binary/base64 video are unsupported, and the provider does not upload them. Images and audio can use native wired inputs. Use WAV/MP3 audio; Toonflow’s soundtrack extractor produces **M4A**, which must be converted first.
+**Existing canvases:** If an H3 image node uses a model ID without the `-Biren` suffix, select **MiniMax H3-Image-Biren** on that node. Qwen-Image-2512 is retired; select a current model and check its size before generating again. Saved 2512 tasks can still be rechecked on the original node. The provider never switches models automatically.
+
+Ref2VA requires at least one image or video. Video soundtracks used by the model count toward the three audio references.
+
+**Reference videos must be public HTTPS URLs.** In Ref2VA settings, paste one URL per line into **Reference video URLs / 参考视频 URL（每行一个）**. Local files and binary/base64 video are unsupported, and the provider does not upload them. For video URLs alone, keep the Ref2VA model selected and choose **文生视频 (Text-to-video)** with no wired reference nodes. This host entry still submits a Ref2VA video-reference request. For native wired images/audio, choose **混合参考 (Mixed references)**. Use WAV/MP3 audio; Toonflow’s soundtrack extractor produces **M4A**, which must be converted first.
 
 Stock Toonflow 2.0.10 supports explicit reference tags such as `<Picture 1>`, `<Video 1>` and `<Audio 1>`. Its native `{{ref N}}` / @ picker needs an [optional, version-guarded host patch](docs/USAGE.md#optional-native-reference-picker-patch). Supported ratios, exact sizes, media limits and advanced options are in the [full usage guide](docs/USAGE.md).
 
 ## 🔄 Recovery and help
 
-If Toonflow has saved an accepted task but waiting or downloading fails, **resume that task while its result is available**. Recovery queries the existing task and does not submit another generation. Cancellation stops local waiting; it does not cancel or refund the remote task. See [recovery and troubleshooting](docs/USAGE.md#recovery-and-troubleshooting).
+If Toonflow has saved an accepted task but waiting or downloading fails, click **复查任务 (Recheck task)** on the original node while its result is available. Recovery queries the existing task and does not submit another generation. Cancellation stops local waiting; it does not cancel or refund the remote task. See [recovery and troubleshooting](docs/USAGE.md#recovery-and-troubleshooting).
 
 - **Bugs and feature requests:** [GitHub Issues](https://github.com/wylon-cloud/toonflow-wylon/issues).
 - **Sensitive reports:** follow [SECURITY.md](SECURITY.md); omit credentials, complete signed URLs and private media from public reports.
 - **Contributions:** read [CONTRIBUTING.md](CONTRIBUTING.md) and the [development guide](docs/USAGE.md#development-and-packaging).
-- **Service documentation:** [image generation](https://portal.wylon.cn/zh/docs-generation-images.html) · [video generation](https://portal.wylon.cn/zh/docs-generation-videos.html).
+- **Service documentation:** [synchronous images](https://wylon.cn/zh/api/image-generations) · [asynchronous images](https://wylon.cn/zh/api/image-generation-tasks) · [video generation](https://portal.wylon.cn/zh/docs-generation-videos.html).
 
 ## ⭐ Community
 
