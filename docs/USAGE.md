@@ -6,19 +6,20 @@ This guide covers the four models bundled with `wylon.ts` for **Toonflow 2.0.10*
 
 ## Image generation
 
-Choose `Qwen/Qwen-Image-2512` or `Qwen/Qwen-Image-2.1`, enter a text prompt, and select an exact size or `server_default`.
+Enter a text prompt and choose the model that fits the task. This provider does not accept image references, masks or negative prompts for image generation.
 
-| Model | Exact sizes (width × height) |
-| --- | --- |
-| `Qwen/Qwen-Image-2512` | `1328x1328`, `1664x928`, `928x1664`, `1104x1472`, `1584x1056` |
-| `Qwen/Qwen-Image-2.1` | `1536x2752`, `1696x2528`, `1792x2400`, `2048x2048`, `2400x1792`, `2528x1696`, `2752x1536` |
+| Model | Mode | Sizes (width × height) |
+| --- | --- | --- |
+| `Qwen/Qwen-Image-2.1` | Sync by default, optional async | `server_default`, `1536x2752`, `1696x2528`, `1792x2400`, `2048x2048`, `2400x1792`, `2528x1696`, `2752x1536` |
+| `MiniMaxAI/MiniMax-H3-Image-Biren` | Sync | `server_default` only |
 
-- `server_default` omits size from the API request. Toonflow’s generic image ratio metadata is ignored when an exact size or `server_default` is selected.
-- Both models support asynchronous and synchronous generation through the model form. V1 returns one PNG with the service watermark.
-- These image endpoints accept text only. Reference images, masks and ratio-only requests fail validation.
-- Negative prompt is optional in either mode. Seed `-1` omits the seed; synchronous mode always omits it.
+**Qwen example:** select `2048x2048` and enter “A small seaside bookstore at sunrise, warm light, hand-painted illustration, no text.” The result is one square PNG with Wylon’s service watermark. To send a fixed seed, use an integer from `0` to `4294967295` in either mode. Leave it at `-1` to omit it.
 
-Example: choose Qwen-Image-2.1, `2048x2048`, asynchronous mode, then enter “A small seaside bookstore at sunrise, warm light, hand-painted illustration, no text.”
+**MiniMax H3-Image-Biren:** enter your prompt. If an older canvas uses an H3 image model ID without the `-Biren` suffix, select **MiniMax H3-Image-Biren** on the image node before running it. The provider sends only `model` and `prompt` to the synchronous image endpoint. Seed, quality, exact dimensions and advanced JSON are unavailable for this model.
+
+Toonflow 2.0.10 displays a generic `16:9` ratio. The provider sends no ratio. An exact size takes precedence; `server_default` omits the size so Wylon chooses it. Check the size after switching models, as Toonflow may select the first numeric option.
+
+**Existing canvases:** Qwen-Image-2512 has retired. Use **复查任务 (Recheck task)** on the original node to retrieve a saved asynchronous result while it remains available. To generate again, choose a current model and size. If an old Qwen-Image-2.1 node contains a negative prompt, copy any text you want to keep, then clear that field in image settings. It disappears when empty.
 
 ## Video generation
 
@@ -28,7 +29,7 @@ Example: choose Qwen-Image-2.1, `2048x2048`, asynchronous mode, then enter “A 
 | Frame animation | H3, dedicated first/last-frame inputs | Begin at the first frame and smoothly reveal the scene in the last frame. |
 | Mixed references | Ref2VA, image/video references with optional audio | Keep the character in `<Picture 1>`, follow the motion in `<Video 1>`, and use `<Audio 1>` as an audio reference. |
 
-Use `MiniMaxAI/MiniMax-H3` for text, first-frame, last-frame or first/last-frame generation. Dedicated frame inputs are distinct from reference arrays. Use `MiniMaxAI/MiniMax-H3-Ref2VA` for references: it requires at least one image or video and accepts up to **9 images, 3 videos and 3 audio clips**. Audio alone fails before task creation.
+Use `MiniMaxAI/MiniMax-H3` for text, first-frame, last-frame or first/last-frame generation. For mixed references, choose `MiniMaxAI/MiniMax-H3-Ref2VA` and include at least one image or video. It accepts **12 files total**, with up to 9 images, 3 videos and 3 audio clips. For example, 9 images and 3 videos leave no room for a separate audio file.
 
 All video generation is asynchronous. Output is **5–15 whole seconds at 768p**. Supported API ratios are `21:9`, `16:9`, `4:3`, `1:1`, `3:4` and `9:16`. `server_default` omits the ratio. `adaptive` also omits it and is available only for H3 with at least one frame.
 
@@ -36,15 +37,19 @@ Toonflow 2.0.10 hardcodes its video ratio selector to `16:9`, `9:16`, `1:1`, `4:
 
 ## Reference media
 
+The full JSON request, including prompts and Base64 data, must fit within **64 MiB** (67,108,864 bytes). Base64 adds roughly a third to the file size. If the request is too large, use fewer or smaller references. Input file sizes below use decimal MB (1 MB = 1,000,000 bytes).
+
 ### Images
 
-SDK URL, base64 and binary image inputs are accepted, up to **30 MiB per image**. Dimensions must be **300–5760 pixels** on each side, with an aspect ratio of **0.4–2.5**.
+SDK URL, base64 and binary image inputs are accepted, up to **30 MB per image**. Dimensions must be **300–5760 pixels** on each side, with an aspect ratio of **0.4–2.5**.
 
 Remote images are fetched before task creation through the host fetch tool with bounded streaming, cancellation and a 120-second timeout. The fetch rejects redirects and sends no Authorization, cookies or referrer. The host image inspector receives the fetched bytes for validation. The original verified public HTTPS URL is then submitted to Wylon; the service validates its later content and accessibility.
 
 ### Video URLs
 
 Reference video must already have a **public HTTPS URL**. In Ref2VA settings, use **Reference video URLs / 参考视频 URL（每行一个）** (`reference_video_urls`), one URL per line. The provider performs no upload.
+
+For video URLs alone, leave all native reference inputs disconnected, keep **MiniMax H3 Ref2VA** selected, and choose the host mode **文生视频 (Text-to-video)**. This entry still submits Ref2VA with `reference_video` content; it does not switch to the H3 text-only model. With native wired images/audio, choose **混合参考 (Mixed references)** instead. Ref2VA always requires an image or video; this entry does not enable audio-only generation.
 
 Do not connect a local video node: Toonflow 2.0.10 reads connected workspace videos and converts them to base64, which this provider rejects. Host local assets separately first. Binary/base64 video, local files, localhost, literal private IPs, embedded URL credentials and non-HTTPS protocols are rejected.
 
@@ -56,7 +61,9 @@ The URL gate rejects local/private literal names, including absolute DNS names w
 
 ### Audio
 
-Use public HTTPS URLs or WAV/MP3 memory input, up to **15 MiB per in-memory input**. Inspectable memory WAV clips must each be **2–15 seconds**, with **at most 15 seconds total**. Compressed and remote audio sizes/durations remain service-validated; the service’s audio duration limits are also 2–15 seconds per clip and 15 seconds total.
+Use WAV or MP3 via public HTTPS URLs or in-memory data. Each file must be **15 MB or smaller** and last **2–15 seconds**, with **at most 15 seconds total**. The provider checks in-memory sizes and inspectable WAV durations. It sends inline `audio/wave` as `audio/wav`. Wylon checks remote files and decoded durations.
+
+Each reference video whose soundtrack the model uses counts as one of the **three audio references**, but still counts as only one file. Wylon checks soundtracks after reading the videos.
 
 **Toonflow’s native soundtrack extraction produces M4A. Convert it to an API-supported WAV/MP3 file before connecting it.** Ref2VA still needs an image or video alongside audio. Images and audio can use native wired inputs; videos use the URL field described above.
 
@@ -72,29 +79,34 @@ The tag syntax follows the [upstream H3 documentation](https://huggingface.co/do
 
 ## Advanced request options
 
-The model form exposes negative prompt, seed and **advanced JSON** (`extra_parameters`). Only allowlisted keys are accepted; unknown keys and structural overrides fail validation.
+Qwen-Image-2.1 and both video models accept a **Seed** from `0` to `4294967295`; `-1` omits the seed. Negative prompts are available for video only. **Advanced JSON** (`extra_parameters`) accepts these fields:
 
-| Media | Allowed advanced keys |
+| Model | Allowed advanced keys |
 | --- | --- |
-| Images | `output_compression`, `background`, `quality`, `style`, `user`, `user_id`, `moderation`, `stream` (only `false`), `partial_images` (only `0`) |
-| Synchronous images only | `response_format`: `url` or `b64_json` |
+| Qwen-Image-2.1 | `user`; compatibility fields: `output_compression` (0–100), `background` (`auto` or `opaque`), `quality`, `style`, `user_id`, `moderation` (`auto` or `low`), `stream` (only `false`), `partial_images` (only `0`) |
+| Qwen-Image-2.1, sync only | `response_format`: `url` or `b64_json` |
 | Videos | `safety_identifier`, `execution_expires_after` (positive integer) |
 
-Some compatibility fields have no effect in Wylon V1. Use non-identifying safety identifiers. Inline base64 image results are decoded into binary assets without another download, up to **50 MiB decoded**. Only the synchronous image endpoint allows JSON responses up to **96 MiB**.
+Wylon V1 accepts compatibility fields without changing image generation. Use non-identifying safety identifiers. Inline base64 image results are decoded into binary assets without another download, up to **50 MiB decoded**. Only the synchronous image endpoint allows JSON responses up to **96 MiB**.
 
 ## Recovery and troubleshooting
 
-Create POST requests are sent **once**, with no automatic POST retry. After acceptance, the provider saves task ID, model and media kind before polling. Recovery data contains no credentials, prompts, media or signed URLs. Resume queries that same task; every poll verifies the returned task ID and media kind.
+Create POST requests are sent **once**, with no automatic POST retry. For asynchronous generation, the provider saves task ID, model and media kind after acceptance and before polling. Recovery data contains no credentials, prompts, media or signed URLs. Resume queries that same task; every poll verifies the returned task ID and media kind.
 
 | Situation | Action |
 | --- | --- |
 | Import fails | Confirm Toonflow 2.0.10 and import source `wylon.ts`, not a ZIP or compiled JavaScript. |
 | Authentication fails | Check the Wylon key and account access in the host credential UI. Never post the key in an Issue. |
 | References fail validation | Check media limits; replace connected local video with the URL field. Use explicit tags on the stock host. |
-| An accepted task stops waiting or downloading | Resume the saved task while its result remains available. Do not rerun generation to recover it. |
+| An error identifies `content[n]` | The prompt is `content[0]`. Count images, then videos, then audio starting at 1. Check each reported item. |
+| HTTP 429 | For a rate limit, space out requests. For a concurrency limit, wait for running tasks to finish. |
+| A synchronous image was generated but the download failed | Synchronous generation has no task ID. Check usage before generating again to avoid duplicate charges. |
+| An accepted asynchronous task stops waiting or downloading | Click **复查任务 (Recheck task)** on the original node while its saved result remains available. It resumes the existing task; do not start a new generation to recover it. |
 | Video exceeds the download limit | The provider enforces the supported host’s 100 MiB persistence ceiling. Recovery can retry the original task, but cannot bypass this limit. |
 
-Polling backs off from **1 to 10 seconds**, within a **15-minute total budget** including query timeouts, GET retries and waits. Each HTTP request has at most a **120-second timeout**; polling uses the remaining budget when shorter. GET requests have at most three attempts with backoff. A result download following a timely successful query uses its own request timeout.
+Polling backs off from **1 to 10 seconds** within a **15-minute total budget** including query timeouts, retries and waits. Synchronous image creation has a **180-second timeout**. Other HTTP requests have at most a **120-second timeout**; polling uses the remaining budget when shorter. Result downloads use their own timeout.
+
+Task queries and result downloads retry at most twice. On HTTP 429, the provider follows `Retry-After` (seconds or HTTP date) or waits about 2 and 4 seconds without a valid header. If the requested wait exceeds 60 seconds or leaves no polling time, it reports the error instead of retrying early.
 
 Failed, cancelled or expired tasks stop waiting. Successful tasks wait for the output file to become available. Downloads are bounded at **50 MiB per image / 100 MiB per video**, matching Toonflow 2.0.10’s 100 MiB persistence ceiling; oversized declared lengths are rejected before reading, and streams without a length are also bounded. MP4 audio is retained.
 
@@ -114,7 +126,7 @@ For an explicitly chosen **v2.0.10 Git checkout**, with Python 3 and Git install
 python3 compat/apply-reference-order-patch.py --host-root "/absolute/path/to/Toonflow-app"
 ```
 
-On Windows PowerShell, use `python compat/apply-reference-order-patch.py --host-root 'C:\Projects\Toonflow-app'`. The script accepts paths containing spaces and preserves CRLF/LF line endings and the existing BOM. This requires a tagged source checkout and Git; importing the provider into a normal desktop installation does not require Python or this patch.
+On Windows PowerShell, use `python compat/apply-reference-order-patch.py --host-root 'C:\Projects\Toonflow-app'`. The script accepts paths containing spaces, writes paths and diagnostics as UTF-8, and preserves CRLF/LF line endings and the existing BOM. This requires a tagged source checkout and Git; importing the provider into a normal desktop installation does not require Python or this patch.
 
 The script requires the `v2.0.10` tag at HEAD and the exact expected source line. It refuses ambiguous/changed source and conflicting backups; repeated runs are safe. It preserves source permissions, writes `generation.ts.wylon-reference-order.bak`, and prints paths only. Restart the host backend after applying. To undo, restore that backup over `generation.ts` and restart.
 
@@ -122,7 +134,7 @@ Source references: [GUI reference paths](https://github.com/HBAI-Ltd/Toonflow-ap
 
 ## Updating and removal
 
-Before updating, retain the previous provider file and back up your Toonflow workspace using the host’s normal procedure. Re-import the new `wylon.ts` with the same provider ID, verify models/settings, and keep saved tasks and media. Avoid updating the provider or patching host source during an active generation.
+Before updating, retain the previous provider file and back up your Toonflow workspace using the host’s normal procedure. In **Settings → Media models (设置 → 媒体模型)**, open the existing Wylon provider’s **编辑供应商代码 (Edit provider code)** action. Replace the complete source with the new `wylon.ts` content and save, then verify models/settings and keep saved tasks and media. The new-provider import action rejects an already installed provider with HTTP 409. Avoid updating the provider or patching host source during an active generation.
 
 Remove the provider through the host. Manage stored credentials separately with host controls, and keep any workspace/media files you need. Restore the optional host patch’s backup before removing compatibility tooling.
 
@@ -140,7 +152,7 @@ The launcher uses `python3` on macOS and `python` on Windows; set `PYTHON` to a 
 
 `types/provider.d.ts` is a hand-authored **v2.0.10 contract subset** for local development. Toonflow injects its actual SDK when importing the standalone provider. SDK-owned field names and `MEDIA_TASK_FAILED` retain their upstream spelling. New Wylon recovery records use version 2 and `task_id`; legacy version-1 `taskId` records remain supported.
 
-`npm run package` creates `dist/Toonflow-Wylon-0.2.0.zip` and its `.sha256` checksum. Import only `wylon.ts` from the extracted folder. The archive supports development without sibling projects. Packaging uses an explicit allowlist, rejects symbolic links/Windows reparse points and scans shipped files for common credentials and signed links. Inspect archives before sharing; heuristic checks cannot identify every secret.
+`npm run package` creates `dist/Toonflow-Wylon-0.3.0.zip` and its `.sha256` checksum. Import only `wylon.ts` from the extracted folder. The archive supports development without sibling projects. Packaging uses an explicit allowlist, rejects symbolic links/Windows reparse points and scans shipped files for common credentials and signed links. Inspect archives before sharing; heuristic checks cannot identify every secret.
 
 See [API and naming conventions](API_CONVENTIONS.md) for protocol ownership and recovery schema rules.
 
